@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — Al-Ameen Holdings</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<div class="app-layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <img class="sidebar-logo-img" src="/images/Logo/logo.png" alt="logo" />
+      <div class="sidebar-logo-text">
+        <span class="sidebar-logo-name">Al-Ameen Holdings</span>
+        <span class="sidebar-logo-tagline">AI-Powered</span>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <span class="sidebar-section-label">Main</span>
+      <a href="/dashboard" class="nav-item active">
+        <span class="nav-icon">📊</span>
+        <span>Dashboard</span>
+      </a>
+      <a href="/upload" class="nav-item">
+        <span class="nav-icon">📤</span>
+        <span>Upload Invoice</span>
+      </a>
+      <span class="sidebar-section-label">Analytics</span>
+      <a href="/analytics/category" class="nav-item">
+        <span class="nav-icon">🏷️</span>
+        <span>Category Deep-Dive</span>
+      </a>
+      <a href="/analytics/retailer" class="nav-item">
+        <span class="nav-icon">🏪</span>
+        <span>Retailer Comparison</span>
+      </a>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="nav-item" onclick="logout()">
+        <span class="nav-icon">🚪</span>
+        <span>Logout</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-title" id="topbar-title">Dashboard</div>
+      <div class="topbar-user">
+        <span>Welcome, <strong id="topbar-username">User</strong></span>
+        <div class="user-avatar" id="user-avatar">U</div>
+      </div>
+    </header>
+
+    <main class="page-content">
+
+      <!-- ── View toggle ──────────────────────────────────────── -->
+      <div class="view-toggle">
+        <button class="view-tab active" id="tab-buyer" onclick="switchView('buyer')">
+          🛒 Buyer View
+        </button>
+        <button class="view-tab seller" id="tab-seller" onclick="switchView('seller')">
+          📈 Seller Insights
+        </button>
+      </div>
+
+      <!-- ══════════════════════════════════════════════════════
+           BUYER VIEW  — Shopper Intelligence
+           ══════════════════════════════════════════════════════ -->
+      <div id="view-buyer">
+
+        <!-- Top bar: title + period filter -->
+        <div class="insight-top-bar">
+          <h2>Shopper Intelligence</h2>
+          <div class="period-filter" id="period-filter">
+            <button class="period-btn active" data-days="0"   onclick="switchPeriod(0)">All Time</button>
+            <button class="period-btn"        data-days="30"  onclick="switchPeriod(30)">30D</button>
+            <button class="period-btn"        data-days="90"  onclick="switchPeriod(90)">90D</button>
+            <button class="period-btn"        data-days="365" onclick="switchPeriod(365)">1Y</button>
+          </div>
+        </div>
+
+        <!-- ── Section 1: Command Center KPIs ───────────────── -->
+        <div class="section-header">
+          <span class="section-title">Command Center</span>
+          <span class="section-sub" id="kpi-period-label">All time</span>
+        </div>
+        <div class="kpi-grid" id="insights-kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-icon gold">💰</div>
+            <div class="kpi-label">Total Spend</div>
+            <div class="kpi-value" id="ins-total-spend">—</div>
+            <div id="ins-change-trend"></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon navy">🛒</div>
+            <div class="kpi-label">Avg Basket Size</div>
+            <div class="kpi-value" id="ins-avg-basket">—</div>
+            <div class="kpi-sub">Per visit</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon green">📅</div>
+            <div class="kpi-label">Visit Frequency</div>
+            <div class="kpi-value" id="ins-freq">—</div>
+            <div class="kpi-sub" id="ins-freq-sub">Total visits</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon amber">🏪</div>
+            <div class="kpi-label">Retailers</div>
+            <div class="kpi-value" id="ins-retailers">—</div>
+            <div class="kpi-sub" id="ins-loyalty-sub">Unique outlets</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon" style="background:#F3E8FF;">🏷️</div>
+            <div class="kpi-label">Top Category</div>
+            <div class="kpi-value" id="ins-top-cat" style="font-size:14px;">—</div>
+            <div class="kpi-sub">By spend</div>
+          </div>
+        </div>
+
+        <!-- ── Section 2: Share of Wallet ───────────────────── -->
+        <div class="section-header">
+          <span class="section-title">Share of Wallet</span>
+          <span class="section-sub">By retailer · ranked</span>
+        </div>
+        <div class="insight-section">
+          <div id="wallet-bar-wrap">
+            <!-- Proportion bar injected by JS -->
+            <div class="wallet-bar-track" id="wallet-bar"></div>
+            <div id="wallet-bar-legend" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:11px;color:var(--gray-500);"></div>
+          </div>
+          <div style="margin-top:16px; overflow-x:auto;">
+            <table class="wallet-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Retailer</th>
+                  <th>Tier</th>
+                  <th>Share</th>
+                  <th>Total Spent</th>
+                  <th>Visits</th>
+                  <th>Avg Basket</th>
+                  <th>Last Visit</th>
+                </tr>
+              </thead>
+              <tbody id="wallet-tbody">
+                <tr><td colspan="8">
+                  <div class="empty-state"><span style="font-size:28px">⏳</span><p>Loading…</p></div>
+                </td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ── Section 3: Category Intelligence ─────────────── -->
+        <div class="section-header">
+          <span class="section-title">Category Intelligence</span>
+          <span class="section-sub">Spend mix &amp; trend</span>
+        </div>
+        <div class="charts-grid">
+          <div class="chart-card">
+            <h3>Spending by Category</h3>
+            <div class="chart-wrapper">
+              <canvas id="donut-chart"></canvas>
+            </div>
+          </div>
+          <div class="chart-card">
+            <h3>Monthly Trend — Last 12 Months</h3>
+            <div class="chart-wrapper">
+              <canvas id="bar-chart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── Section 4: Basket & Promo Effectiveness ───────── -->
+        <div class="section-header">
+          <span class="section-title">Basket &amp; Promo Effectiveness</span>
+          <span class="section-sub" id="promo-period-label">vs. prior 30-day period</span>
+        </div>
+        <div class="insight-section" style="overflow-x:auto;">
+          <table class="promo-table">
+            <thead>
+              <tr>
+                <th>Retailer</th>
+                <th>Curr Avg Basket</th>
+                <th>Prior Avg Basket</th>
+                <th>Uplift</th>
+                <th>Visits</th>
+                <th>Period Total</th>
+              </tr>
+            </thead>
+            <tbody id="promo-tbody">
+              <tr><td colspan="6">
+                <div class="empty-state"><span style="font-size:28px">⏳</span><p>Loading…</p></div>
+              </td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ── Section 5: Transaction Log ───────────────────── -->
+        <div class="section-header">
+          <span class="section-title">Transaction Log</span>
+          <span class="section-sub"><a href="/upload" style="color:var(--gold-dark);font-weight:600;">+ Upload Invoice</a></span>
+        </div>
+        <div class="table-card" style="padding:0;">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th><th>Vendor</th><th>Category</th>
+                <th>Amount</th><th>Currency</th>
+              </tr>
+            </thead>
+            <tbody id="recent-tbody">
+              <tr><td colspan="5">
+                <div class="empty-state">
+                  <span style="font-size:36px">⏳</span>
+                  <p>Loading transactions…</p>
+                </div>
+              </td></tr>
+            </tbody>
+          </table>
+        </div>
+
+      </div><!-- /view-buyer -->
+
+
+      <!-- ══════════════════════════════════════════════════════
+           SELLER VIEW
+           ══════════════════════════════════════════════════════ -->
+      <div id="view-seller" style="display:none;">
+
+        <!-- Revenue Overview KPIs -->
+        <div class="kpi-grid">
+          <div class="kpi-card seller-card">
+            <div class="kpi-icon teal">💵</div>
+            <div class="kpi-label">Total Revenue</div>
+            <div class="kpi-value" id="s-kpi-revenue">—</div>
+            <div class="kpi-sub">All invoices combined</div>
+          </div>
+          <div class="kpi-card seller-card">
+            <div class="kpi-icon red">⏰</div>
+            <div class="kpi-label">Outstanding Balance</div>
+            <div class="kpi-value" id="s-kpi-outstanding">—</div>
+            <div class="kpi-sub">Invoices past 30 days</div>
+          </div>
+          <div class="kpi-card seller-card">
+            <div class="kpi-icon gold">📐</div>
+            <div class="kpi-label">Avg Order Value</div>
+            <div class="kpi-value" id="s-kpi-aov">—</div>
+            <div class="kpi-sub">Per invoice</div>
+          </div>
+          <div class="kpi-card seller-card">
+            <div class="kpi-icon navy">🤝</div>
+            <div class="kpi-label">Total Clients</div>
+            <div class="kpi-value" id="s-kpi-clients">—</div>
+            <div class="kpi-sub">Unique customers</div>
+          </div>
+        </div>
+
+        <!-- Charts row -->
+        <div class="charts-grid">
+
+          <!-- Accounts Receivable Aging -->
+          <div class="chart-card">
+            <h3>Accounts Receivable Aging</h3>
+            <div class="chart-wrapper">
+              <canvas id="aging-chart"></canvas>
+            </div>
+          </div>
+
+          <!-- Revenue by client (donut) -->
+          <div class="chart-card">
+            <h3>Revenue by Client</h3>
+            <div class="chart-wrapper">
+              <canvas id="revenue-donut"></canvas>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Top Customers Table -->
+        <div class="table-card">
+          <div class="table-card-header">
+            <h3>Top Customers</h3>
+            <span id="s-client-count" style="font-size:13px; color:var(--gray-400);"></span>
+          </div>
+          <table id="customers-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Customer</th>
+                <th>Total Invoiced</th>
+                <th>Invoices</th>
+                <th>Status</th>
+                <th>Last Transaction</th>
+              </tr>
+            </thead>
+            <tbody id="customers-tbody">
+              <tr><td colspan="6">
+                <div class="empty-state">
+                  <span style="font-size:36px">⏳</span>
+                  <p>Loading customers…</p>
+                </div>
+              </td></tr>
+            </tbody>
+          </table>
+        </div>
+
+      </div><!-- /view-seller -->
+
+    </main>
+  </div>
+</div>
+
+<script src="/static/js/api.js"></script>
+<script src="/static/js/dashboard.js"></script>
+<script>
+  (function () {
+    const _u = getCurrentUser();
+    if (_u && _u.is_admin) {
+      const a = document.createElement('a');
+      a.href = '/admin';
+      a.className = 'nav-item';
+      a.innerHTML = '<span class="nav-icon">🛡️</span><span>Admin</span>';
+      document.querySelector('.sidebar-nav').appendChild(a);
+    }
+  })();
+</script>
+</body>
+</html>

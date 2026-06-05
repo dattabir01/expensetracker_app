@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Portal — Al-Ameen Holdings</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+  <style>
+    .admin-portal-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--gold-muted);
+      color: var(--gold-dark);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 13px;
+      border-radius: 100px;
+      border: 1px solid rgba(201,168,76,.35);
+      letter-spacing: .07em;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+    }
+    .back-link {
+      display: block;
+      text-align: center;
+      margin-top: 22px;
+      font-size: 13px;
+      color: var(--gray-400);
+    }
+    .back-link a {
+      color: var(--gold-dark);
+      font-weight: 600;
+    }
+    .back-link a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body class="auth-body">
+
+  <!-- Left panel -->
+  <div class="auth-left">
+    <img class="auth-left-logo" src="/images/Logo/logo.png" alt="Al-Ameen Holdings" />
+    <h1>Admin Portal</h1>
+    <p>Restricted access. This portal is reserved for authorised administrators of Al-Ameen Holdings.</p>
+    <div class="auth-divider">
+      <span></span><span></span><span></span>
+    </div>
+  </div>
+
+  <!-- Right panel -->
+  <div class="auth-right">
+    <div class="auth-card">
+
+      <div class="admin-portal-tag">🛡️ Administrator Access</div>
+      <div class="auth-card-title">Admin Sign In</div>
+      <div class="auth-card-sub">Enter your administrator credentials to continue</div>
+
+      <div class="auth-error" id="auth-error"></div>
+
+      <form id="login-form" onsubmit="handleAdminLogin(event)">
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input id="username" type="text" placeholder="admin_username" required autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input id="password" type="password" placeholder="••••••••" required autocomplete="current-password" />
+        </div>
+        <button type="submit" class="btn-primary" id="login-btn">Sign In to Admin Portal</button>
+      </form>
+
+      <p class="back-link">
+        Not an admin? <a href="/">Go to main login</a>
+      </p>
+
+    </div>
+  </div>
+
+  <script src="/static/js/api.js"></script>
+  <script>
+    // Already logged in as admin → skip straight to admin dashboard
+    (function () {
+      const u = getCurrentUser();
+      if (u && u.is_admin && localStorage.getItem("access_token")) {
+        window.location.href = "/admin";
+      }
+    })();
+
+    function showError(msg) {
+      const el = document.getElementById("auth-error");
+      el.textContent = msg;
+      el.classList.add("visible");
+    }
+
+    function hideError() {
+      document.getElementById("auth-error").classList.remove("visible");
+    }
+
+    function setLoading(loading) {
+      const btn = document.getElementById("login-btn");
+      btn.disabled = loading;
+      btn.textContent = loading ? "Signing in…" : "Sign In to Admin Portal";
+    }
+
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      hideError();
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value;
+      setLoading(true);
+      try {
+        await login(username, password);
+        const user = getCurrentUser();
+        if (!user || !user.is_admin) {
+          // Logged in but not an admin — clear credentials and reject
+          clearAuth();
+          showError("Access denied. This account does not have administrator privileges.");
+          setLoading(false);
+          return;
+        }
+        window.location.href = "/admin";
+      } catch (err) {
+        showError(err.message || "Login failed. Please check your credentials.");
+        setLoading(false);
+      }
+    }
+  </script>
+</body>
+</html>

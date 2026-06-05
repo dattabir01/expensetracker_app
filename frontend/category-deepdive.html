@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Category Deep-Dive — Al-Ameen Holdings</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<div class="app-layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <img class="sidebar-logo-img" src="/images/Logo/logo.png" alt="logo" />
+      <div class="sidebar-logo-text">
+        <span class="sidebar-logo-name">Al-Ameen Holdings</span>
+        <span class="sidebar-logo-tagline">AI-Powered</span>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <span class="sidebar-section-label">Main</span>
+      <a href="/dashboard"  class="nav-item"><span class="nav-icon">📊</span><span>Dashboard</span></a>
+      <a href="/upload"     class="nav-item"><span class="nav-icon">📤</span><span>Upload Invoice</span></a>
+      <span class="sidebar-section-label">Analytics</span>
+      <a href="/analytics/category" class="nav-item active"><span class="nav-icon">🏷️</span><span>Category Deep-Dive</span></a>
+      <a href="/analytics/retailer" class="nav-item"><span class="nav-icon">🏪</span><span>Retailer Comparison</span></a>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="nav-item" onclick="logout()">
+        <span class="nav-icon">🚪</span><span>Logout</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-title" id="topbar-title">Category Deep-Dive</div>
+      <div class="topbar-user">
+        <span>Welcome, <strong id="topbar-username">User</strong></span>
+        <div class="user-avatar" id="user-avatar">U</div>
+      </div>
+    </header>
+
+    <main class="page-content">
+
+      <!-- ── Controls bar ─────────────────────────────────────────────── -->
+      <div class="insight-top-bar">
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+          <!-- Category picker -->
+          <select id="cat-select" onchange="loadDeepDive()" style="
+            padding:8px 14px; border:1.5px solid var(--gray-200); border-radius:9px;
+            font-size:13px; font-weight:600; color:var(--navy);
+            background:white; cursor:pointer; min-width:180px;">
+            <option value="">— Select Category —</option>
+            <option>Food &amp; Dining</option>
+            <option>Transportation</option>
+            <option>Accommodation</option>
+            <option>Office Supplies</option>
+            <option>Technology</option>
+            <option>Healthcare</option>
+            <option>Entertainment</option>
+            <option>Utilities</option>
+            <option>Travel</option>
+            <option>Other</option>
+          </select>
+          <!-- Period filter -->
+          <div class="period-filter">
+            <button class="period-btn active" data-days="0"   onclick="setPeriod(0)">All Time</button>
+            <button class="period-btn"        data-days="30"  onclick="setPeriod(30)">30D</button>
+            <button class="period-btn"        data-days="90"  onclick="setPeriod(90)">90D</button>
+            <button class="period-btn"        data-days="365" onclick="setPeriod(365)">1Y</button>
+          </div>
+        </div>
+        <!-- Export button -->
+        <button onclick="exportCSV()" style="
+          padding:9px 18px; background:var(--navy); color:var(--gold-light);
+          border:none; border-radius:9px; font-size:13px; font-weight:700; cursor:pointer;">
+          ⬇ Export CSV
+        </button>
+      </div>
+
+      <!-- ── Empty state (before category selected) ───────────────────── -->
+      <div id="empty-prompt" style="text-align:center;padding:80px 20px;color:var(--gray-300);">
+        <div style="font-size:56px;margin-bottom:16px;">🏷️</div>
+        <p style="font-size:16px;font-weight:600;color:var(--gray-400);">Select a category above to begin</p>
+        <p style="font-size:13px;margin-top:6px;">Deep-dive into spend patterns, top products, retailer mix, and promo mechanics.</p>
+      </div>
+
+      <!-- ── Deep-dive content (hidden until category selected) ───────── -->
+      <div id="deepdive-content" style="display:none;">
+
+        <!-- KPI cards -->
+        <div class="section-header">
+          <span class="section-title" id="kpi-section-title">Category KPIs</span>
+          <span class="section-sub" id="kpi-period-label">All time</span>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-icon gold">💰</div>
+            <div class="kpi-label">Total Spend</div>
+            <div class="kpi-value" id="dd-total-spend">—</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon navy">🛒</div>
+            <div class="kpi-label">Avg Basket</div>
+            <div class="kpi-value" id="dd-avg-basket">—</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon green">📅</div>
+            <div class="kpi-label">Visits</div>
+            <div class="kpi-value" id="dd-visits">—</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon amber">🎁</div>
+            <div class="kpi-label">Promo Rate</div>
+            <div class="kpi-value" id="dd-promo-rate">—</div>
+            <div class="kpi-sub">Of transactions</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon" style="background:#F3E8FF;">💳</div>
+            <div class="kpi-label">Loyalty Usage</div>
+            <div class="kpi-value" id="dd-loyalty-rate">—</div>
+            <div class="kpi-sub">Had loyalty card</div>
+          </div>
+        </div>
+
+        <!-- Charts row: monthly trend + subcategory split -->
+        <div class="section-header">
+          <span class="section-title">Trend &amp; Subcategory Mix</span>
+        </div>
+        <div class="charts-grid">
+          <div class="chart-card">
+            <h3>Monthly Spend Trend</h3>
+            <div class="chart-wrapper"><canvas id="dd-trend-chart"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <h3>Subcategory Breakdown</h3>
+            <div class="chart-wrapper"><canvas id="dd-subcat-chart"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Retailer breakdown within category -->
+        <div class="section-header">
+          <span class="section-title">Retailers in this Category</span>
+          <span class="section-sub">Share of category spend</span>
+        </div>
+        <div class="insight-section" style="overflow-x:auto;">
+          <table class="wallet-table">
+            <thead>
+              <tr>
+                <th>#</th><th>Retailer</th><th>Share</th>
+                <th>Total</th><th>Visits</th><th>Avg Basket</th><th>Last Visit</th>
+              </tr>
+            </thead>
+            <tbody id="dd-retailers-tbody">
+              <tr><td colspan="7"><div class="empty-state"><span style="font-size:28px">⏳</span><p>Loading…</p></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Top products table (from line items) -->
+        <div class="section-header">
+          <span class="section-title">Top Products</span>
+          <span class="section-sub">From extracted line items</span>
+        </div>
+        <div class="insight-section" style="overflow-x:auto;">
+          <table class="promo-table">
+            <thead>
+              <tr>
+                <th>#</th><th>Product</th><th>Brand</th><th>Subcategory</th>
+                <th>Total Spend</th><th>Units</th><th>Avg Price</th>
+                <th>Discount</th><th>Promo %</th>
+              </tr>
+            </thead>
+            <tbody id="dd-products-tbody">
+              <tr><td colspan="9"><div class="empty-state"><span style="font-size:28px">⏳</span><p>Loading…</p></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Promo mechanic mix -->
+        <div class="section-header">
+          <span class="section-title">Promo Mechanic Mix</span>
+          <span class="section-sub">How promotions are applied in this category</span>
+        </div>
+        <div class="insight-section">
+          <div id="dd-promo-mix-wrap">
+            <div class="empty-state"><span style="font-size:28px">⏳</span><p>Loading…</p></div>
+          </div>
+        </div>
+
+      </div><!-- /deepdive-content -->
+
+    </main>
+  </div>
+</div>
+
+<script src="/static/js/api.js"></script>
+<script>
+// ─── Constants ────────────────────────────────────────────────────────────────
+const CAT_COLORS = [
+  "#C9A84C","#1A4A7A","#2E7D52","#C15A2E","#4A6FA5",
+  "#9C6B2E","#2D6B8C","#7A3B69","#4A7C59","#854D0E",
+];
+
+function fmt(n, cur="SAR") {
+  if (n == null) return "—";
+  return new Intl.NumberFormat("en-US",{style:"currency",currency:cur,minimumFractionDigits:2}).format(n);
+}
+function fmtDate(d) {
+  if (!d) return "—";
+  return new Date(d).toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"});
+}
+
+// ─── State ────────────────────────────────────────────────────────────────────
+let activeDays = 0;
+let trendChart = null, subcatChart = null;
+
+// ─── Period filter ────────────────────────────────────────────────────────────
+function setPeriod(days) {
+  activeDays = days;
+  document.querySelectorAll(".period-btn").forEach(b => {
+    b.classList.toggle("active", +b.dataset.days === days);
+  });
+  const labels = {0:"All time",30:"Last 30 days",90:"Last 90 days",365:"Last 12 months"};
+  const el = document.getElementById("kpi-period-label");
+  if (el) el.textContent = labels[days] || `Last ${days} days`;
+  loadDeepDive();
+}
+
+// ─── Export CSV ───────────────────────────────────────────────────────────────
+function exportCSV() {
+  const cat = document.getElementById("cat-select").value;
+  if (!cat) { alert("Please select a category first."); return; }
+  const token = localStorage.getItem("access_token");
+  const params = new URLSearchParams({ days: activeDays, category: cat });
+  window.location.href = `/api/export/csv?${params}&token=${token}`;
+}
+
+// ─── Main load function ───────────────────────────────────────────────────────
+async function loadDeepDive() {
+  const cat = document.getElementById("cat-select").value;
+  if (!cat) return;
+
+  document.getElementById("empty-prompt").style.display    = "none";
+  document.getElementById("deepdive-content").style.display = "block";
+  document.getElementById("kpi-section-title").textContent  = cat + " — KPIs";
+
+  try {
+    const data = await apiCall("GET",
+      `/api/analytics/category-deepdive?category=${encodeURIComponent(cat)}&days=${activeDays}`);
+    renderKPIs(data.kpis);
+    renderTrendChart(data.monthly);
+    renderSubcatChart(data.subcategories);
+    renderRetailers(data.retailers);
+    renderProducts(data.products);
+    renderPromoMix(data.promo_mix);
+  } catch(e) {
+    console.error("Deep-dive load error:", e);
+  }
+}
+
+// ─── KPIs ─────────────────────────────────────────────────────────────────────
+function renderKPIs(k) {
+  const set = (id, v) => { const el=document.getElementById(id); if(el) el.textContent=v; };
+  set("dd-total-spend",  fmt(k.total_spend));
+  set("dd-avg-basket",   fmt(k.avg_basket));
+  set("dd-visits",       k.visit_count);
+  set("dd-promo-rate",   k.promo_rate_pct + "%");
+  set("dd-loyalty-rate", k.loyalty_rate_pct + "%");
+}
+
+// ─── Monthly trend chart ──────────────────────────────────────────────────────
+function renderTrendChart(monthly) {
+  const ctx = document.getElementById("dd-trend-chart");
+  if (!ctx) return;
+  if (trendChart) trendChart.destroy();
+  if (!monthly || !monthly.length) {
+    ctx.closest(".chart-card").querySelector(".chart-wrapper").innerHTML =
+      '<div class="empty-state"><span style="font-size:28px">📈</span><p>No trend data</p></div>';
+    return;
+  }
+  const labels = monthly.map(d => {
+    const [y,m] = (d.month||"").split("-");
+    return new Date(+y,+m-1).toLocaleDateString("en-US",{month:"short",year:"2-digit"});
+  });
+  trendChart = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [{
+        label: "Spend",
+        data: monthly.map(d => d.total),
+        backgroundColor: "rgba(201,168,76,0.78)",
+        borderColor: "#A07830",
+        borderWidth: 1.5, borderRadius: 6, borderSkipped: false,
+      }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: {display:false}, tooltip: { callbacks: { label: c => ` ${fmt(c.parsed.y)}` }}},
+      scales: {
+        x: { grid:{display:false}, ticks:{font:{size:11}} },
+        y: { grid:{color:"#EDECE7"}, ticks:{font:{size:11}, callback: v => fmt(v)} },
+      },
+    },
+  });
+}
+
+// ─── Subcategory donut ────────────────────────────────────────────────────────
+function renderSubcatChart(subcats) {
+  const ctx = document.getElementById("dd-subcat-chart");
+  if (!ctx) return;
+  if (subcatChart) subcatChart.destroy();
+  if (!subcats || !subcats.length) {
+    ctx.closest(".chart-card").querySelector(".chart-wrapper").innerHTML =
+      '<div class="empty-state"><span style="font-size:28px">📦</span><p>No subcategory data yet<br><small style="font-size:11px;color:var(--gray-300)">Upload more receipts with line items</small></p></div>';
+    return;
+  }
+  subcatChart = new Chart(ctx, {
+    type: "doughnut",
+    data: {
+      labels: subcats.map(s => s.subcategory),
+      datasets: [{
+        data: subcats.map(s => s.total_spend),
+        backgroundColor: CAT_COLORS.slice(0, subcats.length),
+        borderWidth: 2, borderColor: "#fff", hoverOffset: 5,
+      }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: "62%",
+      plugins: {
+        legend: { position:"right", labels:{font:{size:11},padding:10,usePointStyle:true} },
+        tooltip: { callbacks: { label: c => ` ${fmt(c.parsed)} (${c.label})` }},
+      },
+    },
+  });
+}
+
+// ─── Retailers table ──────────────────────────────────────────────────────────
+function renderRetailers(retailers) {
+  const tbody = document.getElementById("dd-retailers-tbody");
+  if (!tbody) return;
+  if (!retailers || !retailers.length) {
+    tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><span style="font-size:28px">🏪</span><p>No retailer data for this category.</p></div></td></tr>`;
+    return;
+  }
+  const max = retailers[0]?.share_pct || 1;
+  tbody.innerHTML = retailers.map((r,i) => `
+    <tr>
+      <td style="color:var(--gray-400);font-weight:600;">${i+1}</td>
+      <td><strong style="color:var(--navy);">${r.vendor||"—"}</strong></td>
+      <td>
+        <div class="wallet-share-cell">
+          <div class="wallet-share-bar" style="width:${Math.round((r.share_pct/max)*80)}px;"></div>
+          <span style="font-weight:700;color:var(--navy);">${r.share_pct}%</span>
+        </div>
+      </td>
+      <td class="amount-cell">${fmt(r.total)}</td>
+      <td style="color:var(--gray-600);font-weight:600;">${r.visits}</td>
+      <td class="amount-cell">${fmt(r.avg_basket)}</td>
+      <td style="color:var(--gray-400);">${fmtDate(r.last_visit)}</td>
+    </tr>`).join("");
+}
+
+// ─── Products table ───────────────────────────────────────────────────────────
+function renderProducts(products) {
+  const tbody = document.getElementById("dd-products-tbody");
+  if (!tbody) return;
+  if (!products || !products.length) {
+    tbody.innerHTML = `<tr><td colspan="9"><div class="empty-state"><span style="font-size:28px">📦</span>
+      <p>No line-item data yet.<br><small style="font-size:11px;color:var(--gray-300);">Upload receipts — line items are extracted automatically by AI.</small></p>
+    </div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = products.map((p,i) => `
+    <tr>
+      <td style="color:var(--gray-400);font-weight:600;">${i+1}</td>
+      <td><strong style="color:var(--navy);">${p.product_name||"—"}</strong></td>
+      <td style="color:var(--gray-500);">${p.brand||"—"}</td>
+      <td>${p.subcategory ? `<span class="badge badge-other" style="font-size:10px;">${p.subcategory}</span>` : "—"}</td>
+      <td class="amount-cell">${fmt(p.total_spend)}</td>
+      <td style="color:var(--gray-600);font-weight:600;">${p.total_units||"—"}</td>
+      <td class="amount-cell">${fmt(p.avg_price)}</td>
+      <td class="amount-cell" style="color:var(--success);">${p.total_discount ? fmt(p.total_discount) : "—"}</td>
+      <td style="color:${(p.promo_rate_pct||0)>0?"var(--warning)":"var(--gray-300)"}; font-weight:700;">
+        ${p.promo_rate_pct != null ? p.promo_rate_pct + "%" : "—"}
+      </td>
+    </tr>`).join("");
+}
+
+// ─── Promo mechanic mix ───────────────────────────────────────────────────────
+function renderPromoMix(promoMix) {
+  const wrap = document.getElementById("dd-promo-mix-wrap");
+  if (!wrap) return;
+
+  const real = (promoMix||[]).filter(p => p.mechanic && p.mechanic !== "none");
+  if (!real.length) {
+    wrap.innerHTML = '<div class="empty-state"><span style="font-size:28px">🎁</span><p>No promotional transactions recorded yet.</p></div>';
+    return;
+  }
+
+  const total = real.reduce((s,r) => s + r.count, 0) || 1;
+  const MECH_LABELS = {
+    BOGOF: "Buy One Get One Free",
+    pct_off: "Percentage Discount",
+    cashback: "Cashback",
+    loyalty_pts: "Loyalty Points",
+    meal_deal: "Meal Deal",
+    other: "Other",
+  };
+
+  wrap.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:10px;">` +
+    real.map((p, i) => {
+      const pct = Math.round((p.count / total) * 100);
+      return `<div style="
+        background:var(--gray-50); border:1px solid var(--gray-100);
+        border-radius:10px; padding:14px 18px; min-width:160px; flex:1;">
+        <div style="font-size:20px;margin-bottom:6px;">${
+          {BOGOF:"🎁",pct_off:"🏷️",cashback:"💸",loyalty_pts:"🌟",meal_deal:"🍱"}[p.mechanic]||"📋"
+        }</div>
+        <div style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:2px;">
+          ${MECH_LABELS[p.mechanic] || p.mechanic}
+        </div>
+        <div style="font-size:20px;font-weight:800;color:var(--gold-dark);">${pct}%</div>
+        <div style="font-size:11px;color:var(--gray-400);">${p.count} transaction${p.count!==1?"s":""} · ${fmt(p.total)}</div>
+      </div>`;
+    }).join("") + `</div>`;
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+(function init() {
+  if (!requireAuth()) return;
+  const user = getCurrentUser();
+  if (user) {
+    const n = document.getElementById("topbar-username");
+    const a = document.getElementById("user-avatar");
+    if (n) n.textContent = user.full_name || user.username;
+    if (a) a.textContent = (user.full_name || user.username || "U")[0].toUpperCase();
+    if (user.is_admin) {
+      const link = document.createElement("a");
+      link.href = "/admin"; link.className = "nav-item";
+      link.innerHTML = '<span class="nav-icon">🛡️</span><span>Admin</span>';
+      document.querySelector(".sidebar-nav").appendChild(link);
+    }
+  }
+  // Auto-load if ?category= in URL
+  const params = new URLSearchParams(window.location.search);
+  const cat    = params.get("category");
+  if (cat) {
+    const sel = document.getElementById("cat-select");
+    if (sel) { sel.value = cat; loadDeepDive(); }
+  }
+})();
+</script>
+</body>
+</html>

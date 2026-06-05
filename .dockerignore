@@ -1,0 +1,32 @@
+# Secrets & local config
+.env
+*.env
+
+# Runtime data (mounted as volumes)
+data/
+uploads/
+*.db
+*.sqlite
+
+# Python cache
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Version control & tooling
+.git/
+.gitignore
+.claude/
+
+# Dev-only assets (not needed in image)
+Images/
+
+# Docs
+*.md

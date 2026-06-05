@@ -1,0 +1,24 @@
+services:
+  app:
+    build: .
+    container_name: expensetracker
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      # Override the default ./expense_tracker.db path so the DB lands
+      # inside the persisted /app/data volume, not the container layer
+      DATABASE_URL: sqlite:////app/data/expense_tracker.db
+    volumes:
+      - ./data:/app/data       # SQLite database file
+      - ./uploads:/app/uploads # Uploaded invoice files
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - "CMD-SHELL"
+        - "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/')\""
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s

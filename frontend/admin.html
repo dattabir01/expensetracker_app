@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard — Al-Ameen Holdings</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<div class="app-layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <img class="sidebar-logo-img" src="/images/Logo/logo.png" alt="logo" />
+      <div class="sidebar-logo-text">
+        <span class="sidebar-logo-name">Al-Ameen Holdings</span>
+        <span class="sidebar-logo-tagline">AI-Powered</span>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <span class="sidebar-section-label">Main</span>
+      <a href="/dashboard" class="nav-item">
+        <span class="nav-icon">📊</span>
+        <span>Dashboard</span>
+      </a>
+      <a href="/upload" class="nav-item">
+        <span class="nav-icon">📤</span>
+        <span>Upload Invoice</span>
+      </a>
+      <span class="sidebar-section-label">System</span>
+      <a href="/admin" class="nav-item active">
+        <span class="nav-icon">🛡️</span>
+        <span>Admin</span>
+      </a>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="nav-item" onclick="logout()">
+        <span class="nav-icon">🚪</span>
+        <span>Logout</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <div class="main-content">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="topbar-title">
+        Admin Dashboard
+        <span class="admin-badge">🛡️ ADMIN</span>
+      </div>
+      <div class="topbar-user">
+        <span>Welcome, <strong id="topbar-username">User</strong></span>
+        <div class="user-avatar" id="user-avatar">A</div>
+      </div>
+    </header>
+
+    <!-- Admin content -->
+    <main class="page-content" id="admin-content" style="display:none;">
+
+      <!-- KPI cards -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-icon navy">👥</div>
+          <div class="kpi-label">Total Users</div>
+          <div class="kpi-value" id="kpi-users">—</div>
+          <div class="kpi-sub">Registered accounts</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon green">🧾</div>
+          <div class="kpi-label">Total Invoices</div>
+          <div class="kpi-value" id="kpi-invoices">—</div>
+          <div class="kpi-sub">System-wide uploads</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon gold">💰</div>
+          <div class="kpi-label">Total Spending</div>
+          <div class="kpi-value" id="kpi-total">—</div>
+          <div class="kpi-sub">All users combined</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon amber">📊</div>
+          <div class="kpi-label">Avg / User</div>
+          <div class="kpi-value" id="kpi-avg">—</div>
+          <div class="kpi-sub">Average spending per user</div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h3>Category Breakdown — All Users</h3>
+          <div class="chart-wrapper">
+            <canvas id="admin-donut"></canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <h3>Monthly Trend — All Users (Last 12 Months)</h3>
+          <div class="chart-wrapper">
+            <canvas id="admin-bar"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Users table -->
+      <div class="table-card">
+        <div class="table-card-header">
+          <h3>All Users</h3>
+          <span id="user-count-label" style="font-size:13px; color:var(--gray-400);"></span>
+        </div>
+        <table class="users-table">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Invoices</th>
+              <th>Total Spent</th>
+              <th>Joined</th>
+            </tr>
+          </thead>
+          <tbody id="users-tbody">
+            <tr><td colspan="6">
+              <div class="empty-state">
+                <span style="font-size:36px">⏳</span>
+                <p>Loading users…</p>
+              </div>
+            </td></tr>
+          </tbody>
+        </table>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="/static/js/api.js"></script>
+<script>
+  const ADMIN_COLORS = [
+    "#C9A84C", "#1A4A7A", "#2E7D52", "#C15A2E", "#4A6FA5",
+    "#9C6B2E", "#2D6B8C", "#7A3B69", "#4A7C59", "#854D0E",
+  ];
+
+  function fmt(amount, currency) {
+    if (amount == null) return "—";
+    return new Intl.NumberFormat("en-US", {
+      style: "currency", currency: currency || "SAR", minimumFractionDigits: 2,
+    }).format(amount);
+  }
+
+  function fmtDate(d) {
+    if (!d) return "—";
+    try {
+      return new Date(d).toLocaleDateString("en-US", { year:"numeric", month:"short", day:"numeric" });
+    } catch { return d; }
+  }
+
+  let donutChart = null, barChart = null;
+
+  function renderDonut(data) {
+    const ctx = document.getElementById("admin-donut");
+    if (!ctx) return;
+    if (donutChart) donutChart.destroy();
+    if (!data || !data.length) {
+      ctx.closest(".chart-card").querySelector(".chart-wrapper").innerHTML =
+        '<div class="empty-state"><span style="font-size:36px">📊</span><p>No data yet</p></div>';
+      return;
+    }
+    donutChart = new Chart(ctx, {
+      type: "doughnut",
+      data: {
+        labels: data.map(d => d.category),
+        datasets: [{
+          data: data.map(d => d.total),
+          backgroundColor: ADMIN_COLORS.slice(0, data.length),
+          borderWidth: 2, borderColor: "#fff", hoverOffset: 6,
+        }],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: "65%",
+        plugins: {
+          legend: {
+            position: "right",
+            labels: { font: { size: 11 }, padding: 12, usePointStyle: true, pointStyleWidth: 8 },
+          },
+          tooltip: { callbacks: { label: c => ` ${fmt(c.parsed)} (${c.label})` } },
+        },
+      },
+    });
+  }
+
+  function renderBar(data) {
+    const ctx = document.getElementById("admin-bar");
+    if (!ctx) return;
+    if (barChart) barChart.destroy();
+    if (!data || !data.length) {
+      ctx.closest(".chart-card").querySelector(".chart-wrapper").innerHTML =
+        '<div class="empty-state"><span style="font-size:36px">📈</span><p>No data yet</p></div>';
+      return;
+    }
+    const labels = data.map(d => {
+      const [y, m] = (d.month || "").split("-");
+      return new Date(+y, +m - 1).toLocaleDateString("en-US", { month:"short", year:"2-digit" });
+    });
+    barChart = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels,
+        datasets: [{
+          label: "Spending",
+          data: data.map(d => d.total),
+          backgroundColor: "rgba(201,168,76,0.75)",
+          borderColor: "#A07830",
+          borderWidth: 1.5, borderRadius: 6, borderSkipped: false,
+        }],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, indexAxis: "y",
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: c => ` ${fmt(c.parsed.x)}` } },
+        },
+        scales: {
+          x: { grid: { color: "#EDECE7" }, ticks: { font:{size:11}, callback: v => fmt(v) } },
+          y: { grid: { display:false }, ticks: { font:{size:11} } },
+        },
+      },
+    });
+  }
+
+  function populateSummary(d) {
+    document.getElementById("kpi-users").textContent    = d.user_count;
+    document.getElementById("kpi-invoices").textContent = d.invoice_count;
+    document.getElementById("kpi-total").textContent    = fmt(d.total_expenses);
+    document.getElementById("kpi-avg").textContent      = fmt(d.avg_per_user);
+  }
+
+  function populateUsers(users) {
+    const tbody = document.getElementById("users-tbody");
+    document.getElementById("user-count-label").textContent =
+      `${users.length} user${users.length !== 1 ? "s" : ""}`;
+    if (!users.length) {
+      tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><span style="font-size:36px">👥</span><p>No users yet</p></div></td></tr>`;
+      return;
+    }
+    tbody.innerHTML = users.map(u => `
+      <tr>
+        <td>
+          <strong style="color:var(--navy)">${u.username}</strong>
+          ${u.full_name ? `<br><span style="font-size:11px;color:var(--gray-400)">${u.full_name}</span>` : ""}
+        </td>
+        <td style="color:var(--gray-400)">${u.email}</td>
+        <td>${u.is_admin ? '<span class="admin-chip">Admin</span>' : '<span style="color:var(--gray-300);font-size:12px">User</span>'}</td>
+        <td style="font-weight:600;color:var(--navy)">${u.invoice_count}</td>
+        <td class="amount-cell">${fmt(u.total_spent)}</td>
+        <td style="color:var(--gray-400)">${fmtDate(u.joined)}</td>
+      </tr>
+    `).join("");
+  }
+
+  // Admin logout goes back to admin login, not main login
+  function logout() {
+    clearAuth();
+    window.location.href = "/admin/login";
+  }
+
+  async function initAdmin() {
+    // Guard: redirect non-admins immediately before any API calls
+    const user = getCurrentUser();
+    if (!localStorage.getItem("access_token") || !user || !user.is_admin) {
+      window.location.href = "/admin/login";
+      return;
+    }
+
+    const nameEl   = document.getElementById("topbar-username");
+    const avatarEl = document.getElementById("user-avatar");
+    if (nameEl)   nameEl.textContent   = user.full_name || user.username;
+    if (avatarEl) avatarEl.textContent = (user.full_name || user.username || "A")[0].toUpperCase();
+
+    try {
+      const [summary, categories, monthly, users] = await Promise.all([
+        getAdminSummary(), getAdminCategories(), getAdminMonthly(), getAdminUsers(),
+      ]);
+      document.getElementById("admin-content").style.display = "block";
+      populateSummary(summary);
+      renderDonut(categories);
+      renderBar(monthly);
+      populateUsers(users);
+    } catch (err) {
+      // Token expired or privileges revoked — send to admin login
+      window.location.href = "/admin/login";
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", initAdmin);
+</script>
+</body>
+</html>

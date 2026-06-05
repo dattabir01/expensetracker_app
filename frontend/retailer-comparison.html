@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Retailer Comparison — Al-Ameen Holdings</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    /* ── Retailer Comparison – local styles ────────────────────── */
+    .rc-table { width:100%; border-collapse:collapse; }
+    .rc-table th {
+      font-size:10px; font-weight:700; text-transform:uppercase;
+      letter-spacing:.06em; color:var(--gray-400);
+      padding:9px 12px; text-align:left;
+      border-bottom:1.5px solid var(--gray-100);
+      cursor:pointer; user-select:none; white-space:nowrap;
+    }
+    .rc-table th:hover { color:var(--navy); }
+    .rc-table th.sort-asc::after  { content:" ▲"; color:var(--gold-dark); }
+    .rc-table th.sort-desc::after { content:" ▼"; color:var(--gold-dark); }
+    .rc-table td {
+      padding:11px 12px; border-bottom:1px solid var(--gray-50);
+      vertical-align:middle;
+    }
+    .rc-table tr:last-child td { border-bottom:none; }
+    .rc-table tr:hover td { background:var(--gray-50); }
+
+    /* Tier pill colors (reuse wallet palette + new) */
+    .tier-major      { background:#EFF6FF; color:#1E40AF; border:1px solid #BFDBFE; }
+    .tier-challenger { background:rgba(201,168,76,.14); color:#A07830; border:1px solid rgba(201,168,76,.30); }
+    .tier-niche      { background:var(--gray-100); color:var(--gray-500); border:1px solid var(--gray-200); }
+
+    /* Inline mini bar for share column */
+    .share-cell { display:flex; align-items:center; gap:8px; }
+    .share-bar  { height:7px; border-radius:4px; min-width:2px; transition:width .4s ease; }
+
+    /* Head-to-head panel */
+    .h2h-panel {
+      display:grid; grid-template-columns:1fr auto 1fr; gap:20px;
+      align-items:start;
+    }
+    .h2h-card {
+      background:var(--gray-50); border:1.5px solid var(--gray-200);
+      border-radius:var(--border-radius); padding:20px;
+    }
+    .h2h-card.a { border-color:#1A4A7A; }
+    .h2h-card.b { border-color:var(--gold-dark); }
+    .h2h-vs {
+      display:flex; align-items:center; justify-content:center;
+      font-size:22px; font-weight:900; color:var(--gray-300);
+      padding-top:40px;
+    }
+    .h2h-stat { margin:10px 0; }
+    .h2h-stat-label {
+      font-size:10px; font-weight:700; color:var(--gray-400);
+      text-transform:uppercase; letter-spacing:.06em; margin-bottom:3px;
+    }
+    .h2h-stat-value {
+      font-size:20px; font-weight:800; color:var(--navy); letter-spacing:-.02em;
+    }
+    .h2h-stat-value.highlight { color:var(--gold-dark); }
+    .h2h-winner-badge {
+      display:inline-block; padding:2px 7px; border-radius:4px;
+      font-size:10px; font-weight:700; background:#DCFCE7; color:#14532D;
+      margin-left:6px; vertical-align:middle;
+    }
+
+    /* Category chip strip */
+    .cat-strip { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; }
+    .cat-chip {
+      font-size:10px; font-weight:700; padding:3px 8px;
+      border-radius:4px; background:var(--navy); color:var(--gold-light);
+    }
+
+    /* Radar chart wrapper */
+    .radar-wrap {
+      background:white; border:1px solid var(--gray-100);
+      border-radius:var(--border-radius); padding:20px;
+      box-shadow:var(--shadow-sm);
+    }
+
+    /* Summary KPI strip (compact 5-across) */
+    .kpi-strip {
+      display:flex; gap:12px; flex-wrap:wrap; margin-bottom:20px;
+    }
+    .kpi-strip-card {
+      flex:1; min-width:130px;
+      background:white; border:1px solid var(--gray-100);
+      border-radius:var(--border-radius); padding:14px 16px;
+      box-shadow:var(--shadow-sm);
+    }
+    .kpi-strip-label {
+      font-size:10px; font-weight:700; color:var(--gray-400);
+      text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px;
+    }
+    .kpi-strip-value {
+      font-size:20px; font-weight:800; color:var(--navy); letter-spacing:-.02em;
+    }
+    .kpi-strip-sub { font-size:11px; color:var(--gray-400); margin-top:2px; }
+
+    /* Tier legend strip */
+    .tier-legend {
+      display:inline-flex; gap:10px; align-items:center;
+      background:white; border:1px solid var(--gray-100);
+      border-radius:8px; padding:7px 14px;
+      font-size:11px; color:var(--gray-500);
+    }
+    .tier-legend-item { display:flex; align-items:center; gap:5px; }
+
+    @media (max-width:800px) {
+      .h2h-panel { grid-template-columns:1fr; }
+      .h2h-vs    { padding-top:0; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app-layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <img class="sidebar-logo-img" src="/images/Logo/logo.png" alt="logo" />
+      <div class="sidebar-logo-text">
+        <span class="sidebar-logo-name">Al-Ameen Holdings</span>
+        <span class="sidebar-logo-tagline">AI-Powered</span>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <span class="sidebar-section-label">Main</span>
+      <a href="/dashboard" class="nav-item"><span class="nav-icon">📊</span><span>Dashboard</span></a>
+      <a href="/upload"    class="nav-item"><span class="nav-icon">📤</span><span>Upload Invoice</span></a>
+      <span class="sidebar-section-label">Analytics</span>
+      <a href="/analytics/category" class="nav-item"><span class="nav-icon">🏷️</span><span>Category Deep-Dive</span></a>
+      <a href="/analytics/retailer" class="nav-item active"><span class="nav-icon">🏪</span><span>Retailer Comparison</span></a>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="nav-item" onclick="logout()"><span class="nav-icon">🚪</span><span>Logout</span></button>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-title">Retailer Comparison</div>
+      <div class="topbar-user">
+        <span>Welcome, <strong id="topbar-username">User</strong></span>
+        <div class="user-avatar" id="user-avatar">U</div>
+      </div>
+    </header>
+
+    <main class="page-content">
+
+      <!-- ── Top control bar ───────────────────────────────────────── -->
+      <div class="insight-top-bar">
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+          <div class="period-filter">
+            <button class="period-btn active" data-days="0"   onclick="setPeriod(0)">All Time</button>
+            <button class="period-btn"        data-days="30"  onclick="setPeriod(30)">30D</button>
+            <button class="period-btn"        data-days="90"  onclick="setPeriod(90)">90D</button>
+            <button class="period-btn"        data-days="365" onclick="setPeriod(365)">1Y</button>
+          </div>
+          <div class="tier-legend">
+            <span class="tier-legend-item">
+              <span class="tier-badge tier-major">Major</span> Top 4 by spend
+            </span>
+            <span style="color:var(--gray-200);">|</span>
+            <span class="tier-legend-item">
+              <span class="tier-badge tier-challenger">Challenger</span> Ranks 5–8
+            </span>
+            <span style="color:var(--gray-200);">|</span>
+            <span class="tier-legend-item">
+              <span class="tier-badge tier-niche">Niche</span> Rank 9+
+            </span>
+          </div>
+        </div>
+        <button onclick="exportCSV()" style="
+          padding:9px 18px; background:var(--navy); color:var(--gold-light);
+          border:none; border-radius:9px; font-size:13px; font-weight:700; cursor:pointer;">
+          ⬇ Export CSV
+        </button>
+      </div>
+
+      <!-- ── Summary KPI strip ─────────────────────────────────────── -->
+      <div class="kpi-strip" id="kpi-strip">
+        <div class="kpi-strip-card">
+          <div class="kpi-strip-label">Total Retailers</div>
+          <div class="kpi-strip-value" id="ks-total">—</div>
+          <div class="kpi-strip-sub">Unique outlets</div>
+        </div>
+        <div class="kpi-strip-card">
+          <div class="kpi-strip-label">Major Players</div>
+          <div class="kpi-strip-value" id="ks-major">—</div>
+          <div class="kpi-strip-sub">Top 4 by spend</div>
+        </div>
+        <div class="kpi-strip-card">
+          <div class="kpi-strip-label">Top Retailer</div>
+          <div class="kpi-strip-value" id="ks-top" style="font-size:14px;line-height:1.3;">—</div>
+          <div class="kpi-strip-sub" id="ks-top-share">—</div>
+        </div>
+        <div class="kpi-strip-card">
+          <div class="kpi-strip-label">Avg Basket (all)</div>
+          <div class="kpi-strip-value" id="ks-avg-basket">—</div>
+          <div class="kpi-strip-sub">Across all retailers</div>
+        </div>
+        <div class="kpi-strip-card">
+          <div class="kpi-strip-label">Avg Loyalty Usage</div>
+          <div class="kpi-strip-value" id="ks-loyalty">—</div>
+          <div class="kpi-strip-sub">Across all retailers</div>
+        </div>
+      </div>
+
+      <!-- ── Share of Wallet bar ───────────────────────────────────── -->
+      <div class="section-header">
+        <span class="section-title">Share of Wallet</span>
+        <span class="section-sub" id="sow-period-label">All time</span>
+      </div>
+      <div class="insight-section" style="padding-bottom:14px;">
+        <div class="wallet-bar-track" id="sow-bar" style="height:28px;border-radius:8px;"></div>
+        <div id="sow-legend" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:11px;color:var(--gray-500);"></div>
+      </div>
+
+      <!-- ── Benchmark table ───────────────────────────────────────── -->
+      <div class="section-header">
+        <span class="section-title">Benchmark Table</span>
+        <span class="section-sub">Click column headers to sort</span>
+      </div>
+      <div class="insight-section" style="padding:0;overflow-x:auto;">
+        <table class="rc-table" id="rc-table">
+          <thead>
+            <tr>
+              <th onclick="sortBy('rank')"         data-col="rank">#</th>
+              <th onclick="sortBy('vendor')"        data-col="vendor">Retailer</th>
+              <th onclick="sortBy('tier')"          data-col="tier">Tier</th>
+              <th onclick="sortBy('share_pct')"     data-col="share_pct">Share</th>
+              <th onclick="sortBy('total_spend')"   data-col="total_spend">Total Spend</th>
+              <th onclick="sortBy('visits')"        data-col="visits">Visits</th>
+              <th onclick="sortBy('avg_basket')"    data-col="avg_basket">Avg Basket</th>
+              <th onclick="sortBy('category_count')" data-col="category_count">Categories</th>
+              <th onclick="sortBy('loyalty_usage_pct')" data-col="loyalty_usage_pct">Loyalty %</th>
+              <th>Promos</th>
+              <th>Top Categories</th>
+              <th>Last Visit</th>
+            </tr>
+          </thead>
+          <tbody id="rc-tbody">
+            <tr><td colspan="12">
+              <div class="empty-state"><span style="font-size:32px">⏳</span><p>Loading…</p></div>
+            </td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ── Head-to-Head comparison ──────────────────────────────── -->
+      <div class="section-header" style="margin-top:28px;">
+        <span class="section-title">Head-to-Head</span>
+        <span class="section-sub">Select two retailers to compare</span>
+      </div>
+      <div class="insight-section">
+
+        <!-- Retailer selectors -->
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:20px;">
+          <select id="h2h-a" onchange="renderH2H()" style="
+            padding:9px 14px; border:2px solid #1A4A7A; border-radius:9px;
+            font-size:13px; font-weight:700; color:#1A4A7A; background:white;
+            cursor:pointer; min-width:200px;">
+            <option value="">— Retailer A —</option>
+          </select>
+          <span style="font-size:20px;font-weight:900;color:var(--gray-300);">VS</span>
+          <select id="h2h-b" onchange="renderH2H()" style="
+            padding:9px 14px; border:2px solid var(--gold-dark); border-radius:9px;
+            font-size:13px; font-weight:700; color:var(--gold-dark); background:white;
+            cursor:pointer; min-width:200px;">
+            <option value="">— Retailer B —</option>
+          </select>
+        </div>
+
+        <!-- H2H content — hidden until both selected -->
+        <div id="h2h-empty" style="text-align:center;padding:30px;color:var(--gray-300);">
+          <span style="font-size:40px;">🏪</span>
+          <p style="margin-top:8px;font-size:13px;color:var(--gray-400);">Pick two retailers above to see a side-by-side breakdown.</p>
+        </div>
+        <div id="h2h-content" style="display:none;">
+          <!-- Stat cards -->
+          <div class="h2h-panel" id="h2h-stat-panel">
+            <div class="h2h-card a" id="h2h-card-a"></div>
+            <div class="h2h-vs">VS</div>
+            <div class="h2h-card b" id="h2h-card-b"></div>
+          </div>
+          <!-- Radar chart -->
+          <div class="radar-wrap" style="margin-top:20px; max-width:480px; margin-left:auto; margin-right:auto;">
+            <h3 style="font-size:13px;font-weight:700;color:var(--navy);margin-bottom:14px;text-align:center;">
+              Normalised Performance Radar
+            </h3>
+            <div style="height:300px;">
+              <canvas id="radar-chart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="/static/js/api.js"></script>
+<script>
+// ─── Palette ──────────────────────────────────────────────────────────────────
+const TIER_COLORS = {
+  Major:      "#1A4A7A",
+  Challenger: "#C9A84C",
+  Niche:      "#9B9790",
+};
+const CAT_COLORS = [
+  "#C9A84C","#1A4A7A","#2E7D52","#C15A2E","#4A6FA5",
+  "#9C6B2E","#2D6B8C","#7A3B69","#4A7C59","#854D0E",
+];
+
+// ─── Formatters ───────────────────────────────────────────────────────────────
+function fmt(n) {
+  if (n == null) return "—";
+  return new Intl.NumberFormat("en-US",{
+    style:"currency", currency:"SAR",
+    minimumFractionDigits:0, maximumFractionDigits:0,
+  }).format(n);
+}
+function fmtExact(n) {
+  if (n == null) return "—";
+  return new Intl.NumberFormat("en-US",{
+    style:"currency", currency:"SAR",
+    minimumFractionDigits:2, maximumFractionDigits:2,
+  }).format(n);
+}
+function fmtDate(d) {
+  if (!d) return "—";
+  return new Date(d).toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"});
+}
+
+// ─── State ────────────────────────────────────────────────────────────────────
+let activeDays   = 0;
+let retailers    = [];
+let sortCol      = "total_spend";
+let sortDir      = -1;   // -1 = desc, 1 = asc
+let radarChart   = null;
+
+// ─── Period filter ────────────────────────────────────────────────────────────
+function setPeriod(days) {
+  activeDays = days;
+  document.querySelectorAll(".period-btn").forEach(b =>
+    b.classList.toggle("active", +b.dataset.days === days));
+  const labels = {0:"All time",30:"Last 30 days",90:"Last 90 days",365:"Last 12 months"};
+  const el = document.getElementById("sow-period-label");
+  if (el) el.textContent = labels[days] || `Last ${days} days`;
+  loadRetailers();
+}
+
+// ─── Export ───────────────────────────────────────────────────────────────────
+function exportCSV() {
+  const token = localStorage.getItem("access_token");
+  window.location.href = `/api/export/csv?days=${activeDays}&token=${token}`;
+}
+
+// ─── Load data ────────────────────────────────────────────────────────────────
+async function loadRetailers() {
+  try {
+    retailers = await apiCall("GET", `/api/analytics/retailer-comparison?days=${activeDays}`);
+    renderKPIStrip(retailers);
+    renderSoWBar(retailers);
+    renderTable(retailers);
+    populateH2HDropdowns(retailers);
+    renderH2H();
+  } catch(e) {
+    console.error("Retailer comparison load error:", e);
+  }
+}
+
+// ─── KPI strip ───────────────────────────────────────────────────────────────
+function renderKPIStrip(data) {
+  const set = (id, v) => { const el=document.getElementById(id); if(el) el.textContent=v; };
+  if (!data.length) { return; }
+
+  const majorCount    = data.filter(r => r.tier === "Major").length;
+  const top           = data[0];
+  const totalVisits   = data.reduce((s,r) => s+r.visits, 0);
+  const totalSpend    = data.reduce((s,r) => s+r.total_spend, 0);
+  const weightedBasket = totalVisits > 0
+    ? data.reduce((s,r) => s + r.avg_basket * r.visits, 0) / totalVisits : 0;
+  const avgLoyalty    = data.reduce((s,r) => s+r.loyalty_usage_pct, 0) / data.length;
+
+  set("ks-total",      data.length);
+  set("ks-major",      majorCount);
+  set("ks-top",        top.vendor);
+  set("ks-top-share",  top.share_pct + "% share of wallet");
+  set("ks-avg-basket", fmtExact(weightedBasket));
+  set("ks-loyalty",    avgLoyalty.toFixed(1) + "%");
+}
+
+// ─── Share of Wallet bar ─────────────────────────────────────────────────────
+function renderSoWBar(data) {
+  const bar    = document.getElementById("sow-bar");
+  const legend = document.getElementById("sow-legend");
+  if (!bar || !data.length) return;
+
+  const top8   = data.slice(0, 8);
+  const other  = data.slice(8).reduce((s,r) => s + r.share_pct, 0);
+
+  bar.innerHTML = top8.map(r =>
+    `<div class="wallet-segment"
+          title="${r.vendor} — ${r.share_pct}%"
+          style="width:${r.share_pct}%;background:${TIER_COLORS[r.tier]};opacity:${r.tier==="Major"?1:r.tier==="Challenger"?.8:.6};">
+     </div>`
+  ).join("") + (other > 0.5
+    ? `<div class="wallet-segment" style="flex:1;background:var(--gray-200);" title="Others ${other.toFixed(1)}%"></div>`
+    : "");
+
+  legend.innerHTML = top8.map(r =>
+    `<span style="display:inline-flex;align-items:center;gap:4px;">
+       <span style="width:10px;height:10px;border-radius:2px;display:inline-block;
+                    background:${TIER_COLORS[r.tier]};"></span>
+       ${r.vendor} <strong>${r.share_pct}%</strong>
+     </span>`
+  ).join("") + (other > 0.5
+    ? `<span style="display:inline-flex;align-items:center;gap:4px;">
+         <span style="width:10px;height:10px;border-radius:2px;background:var(--gray-200);display:inline-block;"></span>
+         Others <strong>${other.toFixed(1)}%</strong>
+       </span>` : "");
+}
+
+// ─── Sortable benchmark table ─────────────────────────────────────────────────
+function sortBy(col) {
+  if (sortCol === col) {
+    sortDir *= -1;
+  } else {
+    sortCol = col;
+    sortDir = col === "vendor" ? 1 : -1;
+  }
+  // Update header classes
+  document.querySelectorAll(".rc-table th").forEach(th => {
+    th.classList.remove("sort-asc","sort-desc");
+    if (th.dataset.col === col) {
+      th.classList.add(sortDir === 1 ? "sort-asc" : "sort-desc");
+    }
+  });
+  renderTable(retailers);
+}
+
+function renderTable(data) {
+  const tbody = document.getElementById("rc-tbody");
+  if (!tbody) return;
+
+  if (!data || !data.length) {
+    tbody.innerHTML = `<tr><td colspan="12">
+      <div class="empty-state"><span style="font-size:32px">🏪</span>
+      <p>No retailer data yet — upload invoices to see comparisons.</p></div>
+    </td></tr>`;
+    return;
+  }
+
+  // Sort
+  const sorted = [...data].map((r, i) => ({...r, rank: i+1})).sort((a, b) => {
+    let av = a[sortCol], bv = b[sortCol];
+    if (typeof av === "string") return av.localeCompare(bv) * sortDir;
+    return ((av || 0) - (bv || 0)) * sortDir;
+  });
+
+  const maxShare = Math.max(...data.map(r => r.share_pct));
+
+  const TIER_BADGE = {
+    Major:      '<span class="tier-badge tier-major">Major</span>',
+    Challenger: '<span class="tier-badge tier-challenger">Challenger</span>',
+    Niche:      '<span class="tier-badge tier-niche">Niche</span>',
+  };
+
+  const PROMO_ICONS = {BOGOF:"🎁",pct_off:"🏷️",cashback:"💸",loyalty_pts:"🌟",meal_deal:"🍱"};
+
+  tbody.innerHTML = sorted.map((r, idx) => {
+    const shareBarW = Math.round((r.share_pct / maxShare) * 80);
+    const tierColor = TIER_COLORS[r.tier] || "#9B9790";
+    const promoHTML = r.promo_mechanics && r.promo_mechanics.length
+      ? r.promo_mechanics.map(m => `<span title="${m}">${PROMO_ICONS[m]||"📋"}</span>`).join("")
+      : '<span style="color:var(--gray-300);font-size:11px;">None</span>';
+    const catHTML = (r.top_categories||[]).map(c =>
+      `<span class="cat-chip">${c.category}</span>`
+    ).join("");
+    const loyaltyColor = r.loyalty_usage_pct > 0
+      ? "color:var(--success);font-weight:700;"
+      : "color:var(--gray-300);";
+
+    return `<tr>
+      <td style="color:var(--gray-400);font-weight:600;">${idx+1}</td>
+      <td>
+        <div style="font-weight:700;color:var(--navy);">${r.vendor}</div>
+      </td>
+      <td>${TIER_BADGE[r.tier] || ""}</td>
+      <td>
+        <div class="share-cell">
+          <div class="share-bar" style="width:${shareBarW}px;background:${tierColor};"></div>
+          <span style="font-weight:700;color:var(--navy);">${r.share_pct}%</span>
+        </div>
+      </td>
+      <td class="amount-cell">${fmtExact(r.total_spend)}</td>
+      <td style="color:var(--gray-600);font-weight:600;">${r.visits}</td>
+      <td class="amount-cell">${fmtExact(r.avg_basket)}</td>
+      <td style="color:var(--gray-600);font-weight:600;text-align:center;">${r.category_count}</td>
+      <td style="${loyaltyColor}">${r.loyalty_usage_pct}%</td>
+      <td style="font-size:16px;letter-spacing:2px;">${promoHTML}</td>
+      <td><div class="cat-strip">${catHTML}</div></td>
+      <td style="color:var(--gray-400);font-size:12px;">${fmtDate(r.last_visit)}</td>
+    </tr>`;
+  }).join("");
+}
+
+// ─── Head-to-Head dropdowns ───────────────────────────────────────────────────
+function populateH2HDropdowns(data) {
+  const selA = document.getElementById("h2h-a");
+  const selB = document.getElementById("h2h-b");
+  if (!selA || !selB) return;
+
+  const prevA = selA.value, prevB = selB.value;
+  const opts  = data.map(r => `<option value="${r.vendor}">${r.vendor}</option>`).join("");
+  selA.innerHTML = `<option value="">— Retailer A —</option>${opts}`;
+  selB.innerHTML = `<option value="">— Retailer B —</option>${opts}`;
+  if (prevA) selA.value = prevA;
+  if (prevB) selB.value = prevB;
+}
+
+// ─── Head-to-Head rendering ───────────────────────────────────────────────────
+function renderH2H() {
+  const vA = document.getElementById("h2h-a")?.value;
+  const vB = document.getElementById("h2h-b")?.value;
+
+  const empty   = document.getElementById("h2h-empty");
+  const content = document.getElementById("h2h-content");
+  if (!vA || !vB) {
+    if (empty)   empty.style.display   = "block";
+    if (content) content.style.display = "none";
+    return;
+  }
+  if (empty)   empty.style.display   = "none";
+  if (content) content.style.display = "block";
+
+  const rA = retailers.find(r => r.vendor === vA);
+  const rB = retailers.find(r => r.vendor === vB);
+  if (!rA || !rB) return;
+
+  renderH2HCard("h2h-card-a", rA, rB, "#1A4A7A");
+  renderH2HCard("h2h-card-b", rB, rA, "#A07830");
+  renderRadar(rA, rB);
+}
+
+function winBadge(aVal, bVal, higherIsBetter = true) {
+  const aWins = higherIsBetter ? aVal > bVal : aVal < bVal;
+  return aWins ? '<span class="h2h-winner-badge">✓ Better</span>' : "";
+}
+
+function renderH2HCard(cardId, me, them, accentColor) {
+  const card = document.getElementById(cardId);
+  if (!card) return;
+
+  const catList = (me.top_categories||[])
+    .map(c => `<span class="cat-chip">${c.category}</span>`).join("");
+  const promoList = (me.promo_mechanics||[]).length
+    ? me.promo_mechanics.join(", ")
+    : "None";
+
+  card.innerHTML = `
+    <div style="font-size:15px;font-weight:800;color:${accentColor};margin-bottom:4px;">${me.vendor}</div>
+    <div style="margin-bottom:14px;">${renderTierBadge(me.tier)}</div>
+
+    <div class="h2h-stat">
+      <div class="h2h-stat-label">Total Spend</div>
+      <div class="h2h-stat-value ${me.total_spend > them.total_spend ? "highlight":""}">${fmtExact(me.total_spend)}${winBadge(me.total_spend,them.total_spend)}</div>
+    </div>
+    <div class="h2h-stat">
+      <div class="h2h-stat-label">Share of Wallet</div>
+      <div class="h2h-stat-value ${me.share_pct > them.share_pct ? "highlight":""}">${me.share_pct}%${winBadge(me.share_pct,them.share_pct)}</div>
+    </div>
+    <div class="h2h-stat">
+      <div class="h2h-stat-label">Avg Basket</div>
+      <div class="h2h-stat-value ${me.avg_basket > them.avg_basket ? "highlight":""}">${fmtExact(me.avg_basket)}${winBadge(me.avg_basket,them.avg_basket)}</div>
+    </div>
+    <div class="h2h-stat">
+      <div class="h2h-stat-label">Visit Count</div>
+      <div class="h2h-stat-value ${me.visits > them.visits ? "highlight":""}">${me.visits} visit${me.visits!==1?"s":""}${winBadge(me.visits,them.visits)}</div>
+    </div>
+    <div class="h2h-stat">
+      <div class="h2h-stat-label">Category Breadth</div>
+      <div class="h2h-stat-value">${me.category_count} categor${me.category_count!==1?"ies":"y"}${winBadge(me.category_count,them.category_count)}</div>
+    </div>
+    <div class="h2h-stat">
+      <div class="h2h-stat-label">Loyalty Card Usage</div>
+      <div class="h2h-stat-value">${me.loyalty_usage_pct}%${winBadge(me.loyalty_usage_pct,them.loyalty_usage_pct)}</div>
+    </div>
+    <div class="h2h-stat">
+      <div class="h2h-stat-label">Promo Mechanics Used</div>
+      <div style="font-size:13px;color:var(--gray-600);margin-top:2px;">${promoList}</div>
+    </div>
+    <div class="h2h-stat">
+      <div class="h2h-stat-label">Top Categories</div>
+      <div class="cat-strip" style="margin-top:4px;">${catList || "—"}</div>
+    </div>
+    <div class="h2h-stat">
+      <div class="h2h-stat-label">Last Transaction</div>
+      <div style="font-size:13px;color:var(--gray-500);">${fmtDate(me.last_visit)}</div>
+    </div>`;
+}
+
+function renderTierBadge(tier) {
+  const cls = {Major:"tier-major",Challenger:"tier-challenger",Niche:"tier-niche"}[tier]||"tier-niche";
+  return `<span class="tier-badge ${cls}">${tier}</span>`;
+}
+
+// ─── Radar chart ─────────────────────────────────────────────────────────────
+function renderRadar(rA, rB) {
+  const ctx = document.getElementById("radar-chart");
+  if (!ctx) return;
+  if (radarChart) radarChart.destroy();
+
+  // Normalise each axis to 0–100 relative to whichever is higher
+  const norm = (a, b) => {
+    const max = Math.max(a, b, 0.001);
+    return [Math.round((a / max) * 100), Math.round((b / max) * 100)];
+  };
+
+  const [spendA, spendB]   = norm(rA.total_spend,        rB.total_spend);
+  const [basketA, basketB] = norm(rA.avg_basket,          rB.avg_basket);
+  const [visitsA, visitsB] = norm(rA.visits,              rB.visits);
+  const [catA, catB]       = norm(rA.category_count,      rB.category_count);
+  const [loyA, loyB]       = norm(rA.loyalty_usage_pct,   rB.loyalty_usage_pct);
+
+  radarChart = new Chart(ctx, {
+    type: "radar",
+    data: {
+      labels: ["Total Spend","Avg Basket","Visit Freq","Category Breadth","Loyalty Usage"],
+      datasets: [
+        {
+          label: rA.vendor,
+          data: [spendA, basketA, visitsA, catA, loyA],
+          borderColor: "#1A4A7A",
+          backgroundColor: "rgba(26,74,122,0.15)",
+          pointBackgroundColor: "#1A4A7A",
+          borderWidth: 2,
+          pointRadius: 4,
+        },
+        {
+          label: rB.vendor,
+          data: [spendB, basketB, visitsB, catB, loyB],
+          borderColor: "#A07830",
+          backgroundColor: "rgba(160,120,48,0.12)",
+          pointBackgroundColor: "#A07830",
+          borderWidth: 2,
+          pointRadius: 4,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        r: {
+          beginAtZero: true,
+          max: 100,
+          ticks: { display:false, stepSize:25 },
+          grid: { color:"#EDECE7" },
+          pointLabels: { font:{size:11,weight:"600"}, color:"#4E4C45" },
+          angleLines: { color:"#EDECE7" },
+        },
+      },
+      plugins: {
+        legend: {
+          position: "bottom",
+          labels: { font:{size:11}, padding:14, usePointStyle:true, pointStyleWidth:8 },
+        },
+        tooltip: {
+          callbacks: {
+            label: c => ` ${c.dataset.label}: ${c.raw}/100 (normalised)`,
+          },
+        },
+      },
+    },
+  });
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+(function init() {
+  if (!requireAuth()) return;
+  const user = getCurrentUser();
+  if (user) {
+    const n = document.getElementById("topbar-username");
+    const a = document.getElementById("user-avatar");
+    if (n) n.textContent = user.full_name || user.username;
+    if (a) a.textContent = (user.full_name || user.username || "U")[0].toUpperCase();
+    if (user.is_admin) {
+      const link = document.createElement("a");
+      link.href = "/admin"; link.className = "nav-item";
+      link.innerHTML = '<span class="nav-icon">🛡️</span><span>Admin</span>';
+      document.querySelector(".sidebar-nav").appendChild(link);
+    }
+  }
+  loadRetailers();
+})();
+</script>
+</body>
+</html>

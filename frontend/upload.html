@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Upload Invoice — Al-Ameen Holdings</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+
+<div class="app-layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <img class="sidebar-logo-img" src="/images/Logo/logo.png" alt="logo" />
+      <div class="sidebar-logo-text">
+        <span class="sidebar-logo-name">Al-Ameen Holdings</span>
+        <span class="sidebar-logo-tagline">AI-Powered</span>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <span class="sidebar-section-label">Main</span>
+      <a href="/dashboard" class="nav-item">
+        <span class="nav-icon">📊</span>
+        <span>Dashboard</span>
+      </a>
+      <a href="/upload" class="nav-item active">
+        <span class="nav-icon">📤</span>
+        <span>Upload Invoice</span>
+      </a>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="nav-item" onclick="logout()">
+        <span class="nav-icon">🚪</span>
+        <span>Logout</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-title">Upload Invoices</div>
+      <div class="topbar-user">
+        <span>Welcome, <strong id="topbar-username">User</strong></span>
+        <div class="user-avatar" id="user-avatar">U</div>
+      </div>
+    </header>
+
+    <main class="page-content">
+      <div class="upload-container">
+
+        <div class="page-header">
+          <h2>Analyse Invoices with AI</h2>
+          <p>Select one or more receipts or invoices — the AI will extract all data automatically.</p>
+        </div>
+
+        <!-- Drop zone -->
+        <div class="drop-zone" id="drop-zone" onclick="triggerFileInput()">
+          <span class="drop-icon">📂</span>
+          <h3>Drop invoices here</h3>
+          <p>or <span class="link">browse files</span> to select</p>
+          <p style="margin-top:8px; font-size:12px; color:var(--gray-300);">
+            Multiple files supported &nbsp;·&nbsp; JPEG · PNG · WebP · PDF
+          </p>
+        </div>
+        <input type="file" id="file-input" accept="image/*,application/pdf"
+               multiple onchange="handleFileSelect(event)" />
+
+        <!-- File queue -->
+        <div class="file-queue" id="file-queue"></div>
+
+        <!-- Action row -->
+        <div class="upload-btn-row" id="upload-btn-row" style="display:none;">
+          <button class="btn-upload" id="upload-btn" onclick="startBatch()">
+            🤖 Analyse All with AI
+            <span id="upload-count-badge"
+                  style="background:rgba(255,255,255,.2); border-radius:100px;
+                         padding:1px 8px; font-size:12px; margin-left:8px;"></span>
+          </button>
+          <button class="btn-secondary" onclick="clearAll()">Clear All</button>
+        </div>
+
+        <!-- Progress -->
+        <div class="upload-progress" id="upload-progress">
+          <div class="upload-progress-header">
+            <span id="progress-label">Processing…</span>
+            <span id="progress-fraction"></span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+        </div>
+
+        <!-- Duplicate invoice modal -->
+        <div class="dup-modal-overlay" id="dup-modal-overlay" role="dialog" aria-modal="true"
+             aria-labelledby="dup-modal-title">
+          <div class="dup-modal" id="dup-modal">
+            <div class="dup-modal-header">
+              <div class="dup-modal-icon" id="dup-icon">⚠️</div>
+              <div class="dup-modal-heading">
+                <div class="dup-modal-title" id="dup-modal-title">Duplicate Invoice Detected</div>
+                <div class="dup-modal-subtitle" id="dup-modal-subtitle"></div>
+                <span class="dup-match-badge" id="dup-match-badge"></span>
+              </div>
+            </div>
+            <div class="dup-modal-body">
+              <p id="dup-modal-desc"></p>
+              <div class="dup-original-card">
+                <div class="dup-original-label">Previously Uploaded Invoice</div>
+                <div class="dup-original-grid" id="dup-original-grid"></div>
+              </div>
+            </div>
+            <div class="dup-modal-footer">
+              <button class="dup-btn-dismiss" id="dup-btn-dismiss">Dismiss &amp; View Dashboard</button>
+              <button class="dup-btn-keep" id="dup-btn-keep">Keep This Upload</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Batch summary (shown after all files done) -->
+        <div class="batch-summary" id="batch-summary">
+          <div class="batch-summary-header">
+            <div class="batch-summary-icon" id="summary-icon">✅</div>
+            <div>
+              <div class="batch-summary-title" id="summary-title">All invoices processed</div>
+              <div class="batch-summary-sub" id="summary-sub"></div>
+            </div>
+          </div>
+          <div class="batch-stats" id="batch-stats"></div>
+          <div style="display:flex; gap:12px; flex-wrap:wrap;">
+            <button class="btn-upload" onclick="resetAll()" style="flex:0;">
+              Upload More
+            </button>
+            <a href="/dashboard" class="btn-secondary"
+               style="display:flex;align-items:center;justify-content:center;">
+              View Dashboard
+            </a>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+</div>
+
+<script src="/static/js/api.js"></script>
+<script>
+  // Inject admin nav if applicable
+  (function () {
+    const _u = getCurrentUser();
+    if (_u && _u.is_admin) {
+      const a = document.createElement('a');
+      a.href = '/admin';
+      a.className = 'nav-item';
+      a.innerHTML = '<span class="nav-icon">🛡️</span><span>Admin</span>';
+      document.querySelector('.sidebar-nav').appendChild(a);
+    }
+  })();
+
+  // Init auth + topbar
+  (function () {
+    if (!requireAuth()) return;
+    const user = getCurrentUser();
+    if (user) {
+      const nameEl   = document.getElementById("topbar-username");
+      const avatarEl = document.getElementById("user-avatar");
+      if (nameEl)   nameEl.textContent   = user.full_name || user.username;
+      if (avatarEl) avatarEl.textContent = (user.full_name || user.username || "U")[0].toUpperCase();
+    }
+  })();
+
+  // ─── State ───────────────────────────────────────────────────────
+  // Each entry: { file, id, status: 'queued'|'processing'|'done'|'failed'|'duplicate',
+  //               result, error, duplicateInfo }
+  let queue = [];
+  let nextId = 0;
+  let processing = false;
+
+  // ─── Duplicate Modal ──────────────────────────────────────────────
+  const dupOverlay   = document.getElementById("dup-modal-overlay");
+  const dupIcon      = document.getElementById("dup-icon");
+  const dupSubtitle  = document.getElementById("dup-modal-subtitle");
+  const dupBadge     = document.getElementById("dup-match-badge");
+  const dupDesc      = document.getElementById("dup-modal-desc");
+  const dupGrid      = document.getElementById("dup-original-grid");
+  const dupBtnDismiss = document.getElementById("dup-btn-dismiss");
+  const dupBtnKeep   = document.getElementById("dup-btn-keep");
+
+  // Keeps callbacks for the current modal session
+  let _dupOnKeep    = null;
+  let _dupOnDismiss = null;
+
+  function showDuplicateModal(dupInfo, onKeep, onDismiss) {
+    const mt = dupInfo.match_type || "fuzzy";
+
+    // Icon + badge
+    const iconMap   = { exact_file: "🚫", semantic: "⚠️", fuzzy: "🔍" };
+    const classMap  = { exact_file: "exact", semantic: "semantic", fuzzy: "fuzzy" };
+    const labelMap  = { exact_file: "Exact File Match", semantic: "Semantic Match", fuzzy: "Possible Match" };
+    const descMap   = {
+      exact_file: "This is an identical file to one you have already uploaded. The same bytes were found in your account.",
+      semantic:   "The AI extracted the same vendor, date and amount as an invoice already in your account — this is almost certainly the same receipt photographed twice.",
+      fuzzy:      "This invoice has the same vendor and a very similar amount and date as an existing record. It may be a duplicate or a separate transaction.",
+    };
+
+    dupIcon.textContent = iconMap[mt] || "⚠️";
+    dupIcon.className   = `dup-modal-icon ${classMap[mt] || "fuzzy"}`;
+
+    dupBadge.textContent  = labelMap[mt] || "Possible Duplicate";
+    dupBadge.className    = `dup-match-badge ${classMap[mt] || "fuzzy"}`;
+
+    dupSubtitle.textContent = "This invoice may have been uploaded before.";
+    dupDesc.textContent     = descMap[mt] || descMap.fuzzy;
+
+    // Original invoice detail grid
+    const fmtAmt = (v, cur) => v != null
+      ? new Intl.NumberFormat("en-US", { style: "currency", currency: cur || "SAR", minimumFractionDigits: 2 }).format(v)
+      : "—";
+
+    const fmtDate = (d) => {
+      if (!d) return "—";
+      try { return new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); }
+      catch { return d; }
+    };
+
+    dupGrid.innerHTML = [
+      { label: "Vendor",        value: dupInfo.original_vendor   || "—" },
+      { label: "Amount",        value: fmtAmt(dupInfo.original_amount, dupInfo.original_currency), cls: "amount" },
+      { label: "Date",          value: fmtDate(dupInfo.original_date) },
+      { label: "Category",      value: dupInfo.original_category || "—" },
+      { label: "File Name",     value: dupInfo.original_filename || "—" },
+      { label: "Uploaded",      value: fmtDate(dupInfo.original_upload_date) },
+    ].map(f => `
+      <div class="dup-field">
+        <span class="dup-field-label">${f.label}</span>
+        <span class="dup-field-value ${f.cls || ''}">${escHtml(String(f.value))}</span>
+      </div>`).join("");
+
+    _dupOnKeep    = onKeep;
+    _dupOnDismiss = onDismiss;
+
+    dupOverlay.classList.add("visible");
+    dupBtnKeep.focus();
+  }
+
+  function hideDuplicateModal() {
+    dupOverlay.classList.remove("visible");
+    _dupOnKeep    = null;
+    _dupOnDismiss = null;
+  }
+
+  dupBtnKeep.addEventListener("click", () => {
+    hideDuplicateModal();
+    if (_dupOnKeep) _dupOnKeep();
+  });
+
+  dupBtnDismiss.addEventListener("click", () => {
+    hideDuplicateModal();
+    if (_dupOnDismiss) _dupOnDismiss();
+    window.location.href = "/dashboard";
+  });
+
+  // Close on backdrop click
+  dupOverlay.addEventListener("click", (e) => {
+    if (e.target === dupOverlay) {
+      hideDuplicateModal();
+      if (_dupOnKeep) _dupOnKeep(); // treat as "keep"
+    }
+  });
+
+  // Close on Escape
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && dupOverlay.classList.contains("visible")) {
+      hideDuplicateModal();
+      if (_dupOnKeep) _dupOnKeep();
+    }
+  });
+
+  // ─── Helpers ─────────────────────────────────────────────────────
+  function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+  }
+
+  function fmtAmt(v, currency) {
+    if (v == null) return "—";
+    return new Intl.NumberFormat("en-US", {
+      style: "currency", currency: currency || "SAR", minimumFractionDigits: 2,
+    }).format(v);
+  }
+
+  function triggerFileInput() {
+    if (!processing) document.getElementById("file-input").click();
+  }
+
+  // ─── Add files to queue ───────────────────────────────────────────
+  function handleFileSelect(event) {
+    addFiles(Array.from(event.target.files));
+    event.target.value = ""; // allow re-selecting same file
+  }
+
+  function addFiles(files) {
+    files.forEach(file => {
+      queue.push({ file, id: nextId++, status: "queued", result: null, error: null, duplicateInfo: null });
+    });
+    renderQueue();
+    updateActionRow();
+  }
+
+  // ─── Render queue ─────────────────────────────────────────────────
+  function renderQueue() {
+    const container = document.getElementById("file-queue");
+    if (queue.length === 0) { container.innerHTML = ""; return; }
+
+    container.innerHTML = queue.map(item => buildItemHTML(item)).join("");
+
+    // Attach remove-button listeners
+    container.querySelectorAll(".fqi-remove-btn").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        const id = parseInt(e.currentTarget.dataset.id);
+        queue = queue.filter(item => item.id !== id);
+        renderQueue();
+        updateActionRow();
+      });
+    });
+
+    // Attach duplicate banner click listeners (re-open modal)
+    container.querySelectorAll(".fqi-dup-banner").forEach(banner => {
+      banner.addEventListener("click", (e) => {
+        const id   = parseInt(e.currentTarget.dataset.dupId);
+        const item = queue.find(i => i.id === id);
+        if (item && item.duplicateInfo) {
+          showDuplicateModal(item.duplicateInfo, () => {}, () => {});
+        }
+      });
+    });
+  }
+
+  function buildItemHTML(item) {
+    const thumbHTML = item.file.type.startsWith("image/")
+      ? `<img class="fqi-thumb" src="${URL.createObjectURL(item.file)}" alt="" />`
+      : `<div class="fqi-thumb-icon">📕</div>`;
+
+    const statusHTML = buildStatusBadge(item);
+    const removeHTML = item.status === "queued"
+      ? `<button class="fqi-remove-btn" data-id="${item.id}" title="Remove">&#x2715;</button>`
+      : "";
+
+    // Show extracted data for done items (including duplicates that were kept)
+    const showResult = (item.status === "done" || item.status === "duplicate") && item.result;
+    const resultHTML = showResult ? buildResultHTML(item.result) : "";
+    const errorHTML  = item.status === "failed" && item.error
+      ? `<div class="fqi-error-msg">&#x26A0;&#xFE0F; ${escHtml(item.error)}</div>` : "";
+
+    // Inline duplicate warning banner (clickable to re-open modal)
+    const dupBannerHTML = item.duplicateInfo ? buildDupBannerHTML(item) : "";
+
+    // Extra class for duplicate items
+    const dupClass = item.duplicateInfo ? " fqi-duplicate" : "";
+
+    return `
+      <div class="fqi fqi-${item.status}${dupClass}" id="fqi-${item.id}">
+        <div class="fqi-top">
+          ${thumbHTML}
+          <div class="fqi-info">
+            <div class="fqi-name" title="${escHtml(item.file.name)}">${escHtml(item.file.name)}</div>
+            <div class="fqi-size">${formatBytes(item.file.size)}</div>
+          </div>
+          ${statusHTML}
+          ${removeHTML}
+        </div>
+        ${dupBannerHTML}
+        ${resultHTML}
+        ${errorHTML}
+      </div>`;
+  }
+
+  function buildStatusBadge(item) {
+    const map = {
+      queued:     `<span class="fqi-status-badge queued">&#x23F3; Queued</span>`,
+      processing: `<span class="fqi-status-badge processing"><span class="fqi-spinner"></span> Analysing</span>`,
+      done:       `<span class="fqi-status-badge done">&#x2713; Done</span>`,
+      duplicate:  `<span class="fqi-status-badge" style="background:#FEE2E2;color:#7F1D1D;">&#x26A0; Duplicate</span>`,
+      failed:     `<span class="fqi-status-badge failed">&#x2715; Failed</span>`,
+    };
+    return map[item.status] || "";
+  }
+
+  function buildDupBannerHTML(item) {
+    const di  = item.duplicateInfo;
+    const mt  = di.match_type || "fuzzy";
+    const cls = { exact_file: "exact", semantic: "semantic", fuzzy: "fuzzy" }[mt] || "fuzzy";
+    const icon = { exact_file: "🚫", semantic: "⚠️", fuzzy: "🔍" }[mt] || "⚠️";
+    const msg  = {
+      exact_file: "Exact duplicate — identical file already uploaded.",
+      semantic:   "Semantic duplicate — same vendor, date & amount already recorded.",
+      fuzzy:      "Possible duplicate — similar vendor & amount found. Click to review.",
+    }[mt] || "Possible duplicate. Click to review.";
+
+    return `<div class="fqi-dup-banner ${cls}" data-dup-id="${item.id}" title="Click to view duplicate details">
+      ${icon} ${msg}
+    </div>`;
+  }
+
+  function buildResultHTML(data) {
+    const chips = [
+      { label: "Vendor",   val: data.vendor_name || "—" },
+      { label: "Date",     val: data.date || "—" },
+      { label: "Category", val: data.category || "—" },
+      { label: "Amount",   val: fmtAmt(data.total_amount, data.currency) },
+    ];
+    if (data.tax_amount != null)
+      chips.push({ label: "Tax", val: fmtAmt(data.tax_amount, data.currency) });
+
+    return `<div class="fqi-result">
+      ${chips.map(c => `
+        <div class="fqi-result-chip">
+          <span class="chip-label">${c.label}</span>
+          <span class="chip-val">${escHtml(String(c.val))}</span>
+        </div>`).join("")}
+    </div>`;
+  }
+
+  function escHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  // ─── Update a single queue item in the DOM ────────────────────────
+  function refreshItem(item) {
+    const el = document.getElementById(`fqi-${item.id}`);
+    if (!el) return;
+    el.outerHTML = buildItemHTML(item);
+  }
+
+  // ─── Action row ───────────────────────────────────────────────────
+  function updateActionRow() {
+    const row   = document.getElementById("upload-btn-row");
+    const badge = document.getElementById("upload-count-badge");
+    const queued = queue.filter(i => i.status === "queued").length;
+
+    if (queue.length === 0 || processing) {
+      row.style.display = "none";
+    } else {
+      row.style.display = "flex";
+      badge.textContent = queue.length === 1 ? "1 file" : `${queue.length} files`;
+    }
+  }
+
+  function clearAll() {
+    if (processing) return;
+    queue = [];
+    renderQueue();
+    updateActionRow();
+    document.getElementById("batch-summary").classList.remove("visible");
+    document.getElementById("upload-progress").classList.remove("visible");
+  }
+
+  // ─── Batch processing ─────────────────────────────────────────────
+  async function startBatch() {
+    const toProcess = queue.filter(i => i.status === "queued");
+    if (toProcess.length === 0) return;
+
+    processing = true;
+    updateActionRow();
+
+    const total = toProcess.length;
+    let done = 0;
+
+    const progressEl = document.getElementById("upload-progress");
+    const labelEl    = document.getElementById("progress-label");
+    const fracEl     = document.getElementById("progress-fraction");
+    const fillEl     = document.getElementById("progress-fill");
+
+    progressEl.classList.add("visible");
+    document.getElementById("batch-summary").classList.remove("visible");
+
+    for (const item of toProcess) {
+      fracEl.textContent = `${done + 1} of ${total}`;
+      labelEl.textContent = `Analysing: ${item.file.name}`;
+      fillEl.style.width  = `${Math.round((done / total) * 100)}%`;
+
+      // Update this item to "processing" in DOM
+      item.status = "processing";
+      refreshItem(item);
+      // Re-attach remove listeners after re-render (only queued items have them)
+      reattachRemoveListeners();
+
+      try {
+        const res = await uploadInvoice(item.file);
+
+        if (res.is_duplicate && res.duplicate_info) {
+          // Mark the item so the banner renders immediately
+          item.duplicateInfo = res.duplicate_info;
+
+          // For exact-file duplicates, no expense was saved; for others it was
+          if (res.extracted) {
+            item.result = res.extracted;
+          }
+
+          // Show the modal and wait for user decision before continuing batch
+          await new Promise((resolve) => {
+            showDuplicateModal(
+              res.duplicate_info,
+              () => {
+                // "Keep this upload"
+                item.status = res.extracted ? "duplicate" : "duplicate";
+                resolve();
+              },
+              () => {
+                // "Dismiss" — same visual outcome, navigation handled inside modal
+                item.status = "duplicate";
+                resolve();
+              }
+            );
+          });
+        } else {
+          item.status = "done";
+          item.result = res.extracted;
+        }
+      } catch (err) {
+        item.status = "failed";
+        item.error  = err.message || "Processing failed.";
+      }
+
+      refreshItem(item);
+      reattachRemoveListeners();
+      done++;
+      fillEl.style.width = `${Math.round((done / total) * 100)}%`;
+    }
+
+    processing = false;
+    fracEl.textContent  = `${total} of ${total}`;
+    labelEl.textContent = "Complete";
+    fillEl.style.width  = "100%";
+
+    showBatchSummary();
+    updateActionRow();
+  }
+
+  function reattachRemoveListeners() {
+    document.querySelectorAll(".fqi-remove-btn").forEach(btn => {
+      btn.replaceWith(btn.cloneNode(true));
+    });
+    document.querySelectorAll(".fqi-remove-btn").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        const id = parseInt(e.currentTarget.dataset.id);
+        queue = queue.filter(item => item.id !== id);
+        renderQueue();
+        updateActionRow();
+      });
+    });
+
+    // Re-attach duplicate banner listeners
+    document.querySelectorAll(".fqi-dup-banner").forEach(banner => {
+      banner.replaceWith(banner.cloneNode(true));
+    });
+    document.querySelectorAll(".fqi-dup-banner").forEach(banner => {
+      banner.addEventListener("click", (e) => {
+        const id   = parseInt(e.currentTarget.dataset.dupId);
+        const item = queue.find(i => i.id === id);
+        if (item && item.duplicateInfo) {
+          showDuplicateModal(item.duplicateInfo, () => {}, () => {});
+        }
+      });
+    });
+  }
+
+  // ─── Batch summary ────────────────────────────────────────────────
+  function showBatchSummary() {
+    const succeeded  = queue.filter(i => i.status === "done");
+    const duplicates = queue.filter(i => i.status === "duplicate");
+    const failed     = queue.filter(i => i.status === "failed");
+    const total      = queue.length;
+
+    const totalAmt = [...succeeded, ...duplicates].reduce((sum, i) => {
+      return sum + (i.result && i.result.total_amount ? Number(i.result.total_amount) : 0);
+    }, 0);
+
+    const iconEl  = document.getElementById("summary-icon");
+    const titleEl = document.getElementById("summary-title");
+    const subEl   = document.getElementById("summary-sub");
+    const statsEl = document.getElementById("batch-stats");
+
+    const hasIssues = failed.length > 0 || duplicates.length > 0;
+    iconEl.textContent  = hasIssues ? "⚠️" : "✅";
+    iconEl.className    = "batch-summary-icon" + (hasIssues ? " partial" : "");
+
+    titleEl.textContent = `${succeeded.length + duplicates.length} of ${total} invoice${total !== 1 ? "s" : ""} processed`;
+
+    const parts = [];
+    if (failed.length)     parts.push(`${failed.length} failed`);
+    if (duplicates.length) parts.push(`${duplicates.length} duplicate${duplicates.length !== 1 ? "s" : ""} detected`);
+    subEl.textContent = parts.length ? parts.join(" · ") + "." : "All data has been saved to your account.";
+
+    statsEl.innerHTML = [
+      { val: total,              label: "Total Files" },
+      { val: succeeded.length,   label: "New" },
+      { val: duplicates.length,  label: "Duplicates", hide: duplicates.length === 0 },
+      { val: failed.length,      label: "Failed",     hide: failed.length === 0 },
+      { val: fmtAmt(totalAmt, "SAR"), label: "Total Extracted" },
+    ].filter(s => !s.hide).map(s => `
+      <div class="batch-stat">
+        <div class="batch-stat-val">${s.val}</div>
+        <div class="batch-stat-label">${s.label}</div>
+      </div>`).join("");
+
+    document.getElementById("batch-summary").classList.add("visible");
+  }
+
+  function resetAll() {
+    queue = [];
+    nextId = 0;
+    processing = false;
+    renderQueue();
+    updateActionRow();
+    document.getElementById("batch-summary").classList.remove("visible");
+    document.getElementById("upload-progress").classList.remove("visible");
+    document.getElementById("progress-fill").style.width = "0%";
+  }
+
+  // ─── Drag & drop ──────────────────────────────────────────────────
+  const dropZone = document.getElementById("drop-zone");
+
+  dropZone.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    if (!processing) dropZone.classList.add("drag-over");
+  });
+
+  dropZone.addEventListener("dragleave", () => {
+    dropZone.classList.remove("drag-over");
+  });
+
+  dropZone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dropZone.classList.remove("drag-over");
+    if (!processing) {
+      const files = Array.from(e.dataTransfer.files).filter(f =>
+        f.type.startsWith("image/") || f.type === "application/pdf"
+      );
+      if (files.length) addFiles(files);
+    }
+  });
+</script>
+</body>
+</html>
